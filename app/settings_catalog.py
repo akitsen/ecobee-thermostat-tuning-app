@@ -107,10 +107,10 @@ BASELINE_SNAPSHOT = {
     },
 }
 
-# The thermostat's location was an old address until ~21:00 on 2026-11-26; corrected to 65669.
+# The thermostat's location was an old address until ~21:15 on 2026-11-26; corrected to 65669 (trusted from 22:00 to allow the forecast to refresh).
 LOCATION_SNAPSHOT = {
     "effective_from": "2026-11-26",
-    "note": "Ecobee location corrected from an old address to Highlandville, MO 65669 (~21:00). "
+    "note": "Ecobee location corrected from an old address to Highlandville, MO 65669 (~21:15). "
             "Outdoor temps before this were another city's weather.",
     "values": {**CORRECTION_SNAPSHOT["values"], "weather_location": "Highlandville, MO 65669"},
 }

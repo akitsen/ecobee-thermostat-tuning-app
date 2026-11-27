@@ -18,7 +18,7 @@ HOME_LABEL = os.environ.get("HOME_LABEL", "Highlandville, MO")
 # ecobee's outdoor temp comes from an online forecast for the location set on the thermostat. It was
 # set to an old address in another state until this local time; before it, analysis uses Open-Meteo.
 # Stored in the DB (app_config) once the app starts; this is only the default for a fresh install.
-ECOBEE_OUTDOOR_TRUSTED_FROM = os.environ.get("ECOBEE_OUTDOOR_TRUSTED_FROM", "2026-11-26 21:00")
+ECOBEE_OUTDOOR_TRUSTED_FROM = os.environ.get("ECOBEE_OUTDOOR_TRUSTED_FROM", "2026-11-26 22:00")
 
 # Set WEATHER_ENABLED=0 to run fully offline.
 WEATHER_ENABLED = os.environ.get("WEATHER_ENABLED", "1") not in ("0", "false", "no")
