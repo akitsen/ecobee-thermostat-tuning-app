@@ -1,0 +1,22 @@
+# Drop this service into the same compose file as your *arr stack, or run it on its own:
+#   docker compose up -d --build
+services:
+  ecobee-tuner:
+    build: .
+    image: ecobee-tuner:latest
+    container_name: ecobee-tuner
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    ports:
+      - "8765:8765"
+    environment:
+      - TZ=America/Chicago
+      - HOME_TZ=America/Chicago        # thermostat's timezone (ecobee exports local time)
+      - HOME_LAT=36.9395               # Highlandville, MO 65669
+      - HOME_LON=-93.2827
+      - HOME_LABEL=Highlandville, MO
+      - WEATHER_ENABLED=1
+      - BACKUP_KEEP=20
+    volumes:
+      # Everything persistent lives here: ecobee.db, uploads/ (original CSVs), backups/
+      - ./data:/data

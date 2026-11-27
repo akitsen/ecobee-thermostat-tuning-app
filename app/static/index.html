@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ecobee Tuner</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23257de0'/><path d='M16 7v12' stroke='white' stroke-width='3' stroke-linecap='round'/><circle cx='16' cy='22' r='4' fill='white'/></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <div>
+      <h1>Ecobee Tuner</h1>
+      <p class="sub" id="sub">Loading…</p>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="overview" class="active">Overview</button>
+    <button role="tab" data-tab="timeline">Timeline</button>
+    <button role="tab" data-tab="performance">Performance</button>
+    <button role="tab" data-tab="recs">Recommendations</button>
+    <button role="tab" data-tab="settings">Settings</button>
+    <button role="tab" data-tab="data">Data</button>
+  </nav>
+</header>
+
+<div class="filters" id="filters">
+  <div class="seg" id="presets">
+    <button data-days="7">7d</button>
+    <button data-days="30">30d</button>
+    <button data-days="90">90d</button>
+    <button data-days="365">1y</button>
+    <button data-days="0">All</button>
+  </div>
+  <label>From <input type="date" id="f-start"></label>
+  <label>To <input type="date" id="f-end"></label>
+</div>
+
+<main>
+  <!-- OVERVIEW -->
+  <section id="tab-overview" class="tab active">
+    <div class="empty-state hidden" id="empty">
+      <h2>No data yet</h2>
+      <p>Upload ecobee exports (Data tab) to get started. In the ecobee web portal: <em>Home IQ → System Monitor → Download Data</em>, 30 days at a time. Upload as many as you like; overlaps are merged.</p>
+      <button class="primary" data-goto="data">Upload data</button>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="card">
+      <div class="card-h"><h3>Daily runtime</h3><span class="hint">hours per day</span></div>
+      <div class="chart" id="c-daily-runtime"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>Daily outdoor temperature</h3><span class="hint">°F, low / mean / high</span></div>
+      <div class="chart short" id="c-daily-out"></div>
+    </div>
+  </section>
+
+  <!-- TIMELINE -->
+  <section id="tab-timeline" class="tab">
+    <p class="note" id="tl-note"></p>
+    <div class="card">
+      <div class="card-h"><h3>Temperature</h3><span class="hint">°F · setpoints shown only while that mode is enabled</span></div>
+      <div class="chart tall" id="c-temp"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>Equipment runtime</h3><span class="hint" id="rt-hint">minutes per interval</span></div>
+      <div class="chart short" id="c-runtime"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>Humidity</h3><span class="hint">%RH</span></div>
+      <div class="chart short" id="c-rh"></div>
+    </div>
+  </section>
+
+  <!-- PERFORMANCE -->
+  <section id="tab-performance" class="tab">
+    <div class="grid2">
+      <div class="card">
+        <div class="card-h"><h3>How hard the heat pump works vs. outdoor temp</h3></div>
+        <p class="hint">Average share of each hour the compressor ran, for hours in heat mode. The marker shows the 90th-percentile hour.</p>
+        <div class="chart" id="c-duty"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Heat pump capacity model</h3></div>
+        <p class="hint" id="cap-note"></p>
+        <div class="chart" id="c-capacity"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Heat cycle length</h3></div>
+        <p class="hint" id="cyc-note"></p>
+        <div class="chart" id="c-cycles"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Indoor temp vs. heat setpoint</h3></div>
+        <p class="hint" id="ctl-note"></p>
+        <div class="chart" id="c-control"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>Setback recoveries</h3><span class="hint">heat setpoint step-ups (e.g. Sleep → Home)</span></div>
+      <div class="table-wrap"><table id="t-recov"></table></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="card-h"><h3>Comfort settings</h3></div>
+        <div class="table-wrap"><table id="t-programs"></table></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Aux heat events</h3></div>
+        <div class="table-wrap"><table id="t-aux"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RECOMMENDATIONS -->
+  <section id="tab-recs" class="tab">
+    <div class="card">
+      <div class="row">
+        <label>Archived sets <select id="arch-pick"><option value="">Live (selected date range)</option></select></label>
+        <button id="arch-del" class="hidden">Delete this archive</button>
+        <span class="grow"></span>
+        <label class="grow">Archive the live view as <input type="text" id="arch-label" placeholder="e.g. Before manual staging"></label>
+        <button id="arch-save" class="primary">Archive</button>
+      </div>
+    </div>
+    <p class="note" id="recs-note">Rules compare measured behaviour in the selected date range with the settings snapshot in force at the end of that range. They're deliberately conservative: change one setting at a time, give it 1–2 weeks, then compare on the Settings tab.</p>
+    <div id="recs"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="tab">
+    <div class="card">
+      <div class="card-h"><h3>Thermostat settings</h3><span class="hint" id="set-eff"></span></div>
+      <p class="hint">Record a new snapshot whenever you change something on the thermostat. Analysis can then compare before vs. after.</p>
+      <form id="set-form">
+        <div id="set-fields" class="set-grid"></div>
+        <div class="row">
+          <label>Effective from <input type="date" id="set-date" required></label>
+          <label class="grow">Note <input type="text" id="set-note" placeholder="What changed and why"></label>
+          <button class="primary" type="submit">Save as new snapshot</button>
+        </div>
+      </form>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>Before / after</h3></div>
+      <div class="row">
+        <label>Snapshot <select id="cmp-snap"></select></label>
+        <label>Window <select id="cmp-days"><option value="14">14 days each side</option><option value="30" selected>30 days each side</option><option value="60">60 days each side</option></select></label>
+        <button id="cmp-go">Compare</button>
+      </div>
+      <p class="hint">Runtime is normalized per degree-day so a colder week doesn't look like a worse setting.</p>
+      <div class="table-wrap"><table id="t-compare"></table></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>Snapshot history</h3></div>
+      <div class="table-wrap"><table id="t-snaps"></table></div>
+    </div>
+  </section>
+
+  <!-- DATA -->
+  <section id="tab-data" class="tab">
+    <div class="card">
+      <div class="card-h"><h3>Upload ecobee exports</h3></div>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept=".csv,text/csv" multiple>
+        <strong>Drop CSV files here</strong> or click to choose. Multiple files are fine.
+        <span class="hint">Overlapping date ranges are merged by timestamp; blank rows never overwrite real data. A DB backup is taken before each upload.</span>
+      </label>
+      <div class="table-wrap"><table id="t-upload-result"></table></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>Coverage</h3><span class="hint" id="cov-hint"></span></div>
+      <div id="calendar" class="calendar"></div>
+      <div id="gaps"></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="card-h"><h3>Weather</h3></div>
+        <p class="hint" id="wx-status"></p>
+        <button id="wx-sync">Fetch missing weather</button>
+        <div class="row">
+          <label class="grow">Use ecobee's outdoor reading from (local time)
+            <input type="text" id="wx-trusted" placeholder="YYYY-MM-DD HH:MM"></label>
+          <button id="wx-trusted-save">Save</button>
+        </div>
+        <p class="hint">Before this time the thermostat's location was wrong (an old address), so analysis uses Open-Meteo local weather instead. Raw ecobee values are kept either way.</p>
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>Your data</h3></div>
+        <p class="hint">Everything lives in one SQLite file in the mounted data folder. Original uploads are archived next to it.</p>
+        <div class="row">
+          <a class="btn" href="api/export.csv">Export all readings (CSV)</a>
+          <button id="bk-go">Back up database now</button>
+        </div>
+        <div class="table-wrap"><table id="t-backups"></table></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>Upload history</h3></div>
+      <div class="table-wrap"><table id="t-uploads"></table></div>
+    </div>
+  </section>
+</main>
+
+<div id="tooltip-live" class="sr-only" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
